@@ -1,0 +1,139 @@
+{% load static %}
+{% url 'subscribe' as subscribe_url %}
+<style>
+  .site-footer{
+    --ink: var(--ink, #1d1d1d);
+    --muted: var(--muted, #555);
+    --brand-1: var(--brand-1, #ff4d00);
+    --brand-2: var(--brand-2, #ff1744);
+    --ring: var(--ring, #e9e5db);
+    background: linear-gradient(180deg,#14110e 0%, #1b1712 100%);
+    color:#f7f4ee;
+    padding:48px 20px 20px;
+    border-top:1px solid rgba(255,255,255,.06);
+  }
+  .ft-wrap{ max-width:1200px; margin:0 auto; }
+  .ft-grid{ display:grid; grid-template-columns:1.2fr 1fr 1fr 1.4fr; gap:32px; }
+  .ft-brand img{ height:48px; display:block; margin-bottom:.7rem; }
+  .ft-brand p{ color:#d7d1c7; margin:.25rem 0 0; max-width:44ch; }
+
+  .ft-title{ font-weight:800; letter-spacing:.02em; margin-bottom:.6rem; color:#fff3e5; }
+  .ft-list{ list-style:none; padding:0; margin:0; }
+  .ft-list li{ margin:.35rem 0; }
+  .ft-list a{ color:#e9e4da; text-decoration:none; border-bottom:1px dashed transparent; transition:color .2s,border-color .2s,transform .2s; }
+  .ft-list a:hover{ color:#ffd7c1; border-color:rgba(255,255,255,.25); transform:translateX(2px); }
+
+  /* Newsletter */
+  .ft-news p{ color:#d5d0c6; margin:.3rem 0 .6rem; }
+  .ft-news form{
+    display:flex; gap:.5rem; align-items:center;
+    background:#201c16; border:1px solid rgba(255,255,255,.08);
+    padding:.5rem; border-radius:14px;
+  }
+  .ft-news input[type="email"]{
+    flex:1; background:transparent; border:0; outline:none;
+    color:#fff; padding:.7rem .8rem; font:inherit;
+  }
+  .ft-news button{
+    background:linear-gradient(135deg,var(--brand-1),var(--brand-2));
+    color:#fff; border:0; padding:.7rem 1rem; border-radius:12px; font-weight:700; cursor:pointer;
+    box-shadow:0 8px 18px rgba(255,77,0,.28); transition:transform .15s, box-shadow .2s;
+  }
+  .ft-news button:hover{ transform:translateY(-1px); box-shadow:0 12px 24px rgba(255,77,0,.33); }
+  .ft-news .hint{ font-size:.85rem; color:#bdb7ad; margin-top:.4rem; }
+
+  /* Messages (only for newsletter) */
+  .ft-msg{ margin:.6rem 0 0; padding:.6rem .75rem; border-radius:10px; font-weight:600; font-size:.92rem; }
+  .ft-msg.ft-success{ background:#0f3; color:#0b2b12; background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; }
+  .ft-msg.ft-error{ background:#fff1f2; border:1px solid #fecdd3; color:#9f1239; }
+
+  /* Bottom bar */
+  .ft-bottom{
+    display:flex; gap:10px; align-items:center; justify-content:space-between;
+    border-top:1px solid rgba(255,255,255,.08);
+    margin-top:28px; padding-top:14px; color:#cfc9bf; font-size:.95rem;
+  }
+  .ft-social{ display:flex; gap:.7rem; }
+  .ft-social a{
+    display:grid; place-items:center; width:36px; height:36px; border-radius:12px;
+    background:#201c16; border:1px solid rgba(255,255,255,.08); color:#eee; text-decoration:none;
+    transition:transform .15s, background .2s; font-weight:800;
+  }
+  .ft-social a:hover{ transform:translateY(-2px); background:#262018; }
+
+  @media (max-width:960px){
+    .ft-grid{ grid-template-columns:1fr 1fr; }
+  }
+  @media (max-width:560px){
+    .ft-grid{ grid-template-columns:1fr; }
+    .ft-bottom{ flex-direction:column; gap:.6rem; align-items:flex-start; }
+  }
+</style>
+
+<footer class="site-footer" role="contentinfo" id="footer">
+  <div class="ft-wrap">
+    <div class="ft-grid">
+      <!-- Brand -->
+      <div class="ft-brand">
+        <img src="{% static 'img/logo.png' %}" alt="Natyaarts">
+        <p>Learn Indian classical dance & music with caring, verified tutors. Live and recorded classes, structured paths, real progress.</p>
+      </div>
+
+      <!-- Quick links -->
+      <div>
+        <h4 class="ft-title">Explore</h4>
+        <ul class="ft-list">
+        <li><a href="{% url 'main:home' %}">Home</a></li>
+<li><a href="{% url 'main:about' %}">About</a></li>
+<li><a href="{% url 'main:gallery' %}">Gallery</a></li>
+<li><a href="{% url 'main:career' %}">Career</a></li>
+<li><a href="{% url 'main:courses' %}">Courses</a></li>
+        </ul>
+      </div>
+
+      <!-- Courses -->
+      <div>
+        <h4 class="ft-title">Popular Courses</h4>
+        <ul class="ft-list">
+          <li><a href="#">Bharatanatyam</a></li>
+          <li><a href="#">Kuchipudi</a></li>
+          <li><a href="#">Carnatic Vocals</a></li>
+          <li><a href="#">Mridangam</a></li>
+        </ul>
+      </div>
+
+      <!-- Newsletter -->
+      <div class="ft-news">
+        <h4 class="ft-title">Stay in the loop</h4>
+        <p>Get class updates and free learning tips.</p>
+
+        <form method="post" action="{{ subscribe_url|default:'#' }}" novalidate>
+          {% csrf_token %}
+          <input type="email" name="email" inputmode="email" autocomplete="email"
+                 placeholder="you@example.com" required>
+          <button type="submit">Subscribe</button>
+        </form>
+
+        {# Show only newsletter-related messages #}
+        {% if messages %}
+          {% for m in messages %}
+            {% if 'newsletter' in m.tags %}
+              <div class="ft-msg {% if 'success' in m.tags %}ft-success{% else %}ft-error{% endif %}">{{ m }}</div>
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+
+        <div class="hint">We respect your privacy. Unsubscribe anytime.</div>
+      </div>
+    </div>
+
+    <div class="ft-bottom">
+      <div>© {% now "Y" %} Natyaarts. All rights reserved.</div>
+      <div class="ft-social" aria-label="Social links">
+        <a href="#" title="Instagram">IG</a>
+        <a href="#" title="YouTube">YT</a>
+        <a href="#" title="Facebook">Fb</a>
+      </div>
+    </div>
+  </div>
+</footer>

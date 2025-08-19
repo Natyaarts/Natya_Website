@@ -1,0 +1,848 @@
+{% extends 'main/base.html' %}
+{% load static %}
+
+{% block title %}Natyaarts - Home{% endblock %}
+
+{% block content %}
+<style>
+  /* ---------- Design tokens ---------- */
+  .footer-section {
+    scroll-snap-align: start;
+    padding: 0;
+    background: transparent;
+    min-height: auto;
+  }
+  :root {
+    --font: 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+
+    --ink: #1d1d1d;
+    --muted: #555;
+    --subtle: #6a6a6a;
+
+    --brand-1: #ff4d00;
+    --brand-2: #ff1744;
+    --accent-ink: #8b6d3a;
+
+    --ring: #e9e5db;
+    --chip: #f2efe8;
+
+    --page-grad: linear-gradient(135deg, #fffde7 0%, #fffaf0 100%);
+    --panel-grad: linear-gradient(180deg, rgba(255, 255, 255, .95) 0%, rgba(255, 250, 240, .95) 100%);
+
+    --h1: clamp(2.2rem, 4.2vw + 1rem, 3.8rem);
+    --h2: clamp(1.6rem, 2.8vw + .6rem, 2.4rem);
+    --lead: 1.05rem;
+    --radius: 14px;
+
+    --shadow-1: 0 4px 12px rgba(0, 0, 0, .10);
+    --shadow-2: 0 8px 20px rgba(0, 0, 0, .15);
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    background: var(--page-grad);
+    overflow-x: hidden;
+    scroll-behavior: smooth;
+    font-family: var(--font);
+    color: var(--ink);
+  }
+
+  .scroll-container {
+    height: calc(100vh - 80px);
+    padding-top: 80px;
+    overflow-y: scroll;
+    scroll-snap-type: y mandatory;
+  }
+
+  /* ---------- Shared utilities/animations ---------- */
+  .fade-in { filter: grayscale(100%); transition: filter 1.2s ease-in-out; }
+  .fade-in.loaded { filter: grayscale(0%); }
+  .fade-slide-left { opacity: 0; transform: translateX(-50px); transition: opacity .5s, transform .5s; }
+  .fade-slide-left.visible { opacity: 1; transform: none; }
+  .fade-slide-right { opacity: 0; transform: translateX(50px); transition: opacity .5s, transform .5s; }
+  .fade-slide-right.visible { opacity: 1; transform: none; }
+  .fade-scale { opacity: 0; transform: scale(.92); transition: opacity .5s, transform .5s; }
+  .fade-scale:nth-child(1) { transition-delay: 0s }
+  .fade-scale:nth-child(2) { transition-delay: .15s }
+  .fade-scale:nth-child(3) { transition-delay: .3s }
+  .fade-scale.visible { opacity: 1; transform: scale(1); }
+
+  .section { min-height: 100%; padding: 3rem 5%; scroll-snap-align: start; display: flex; flex-direction: column; justify-content: center; }
+  .panel { background: var(--panel-grad); }
+
+  .section-title {
+    text-align: center;
+    font-size: var(--h2);
+    margin: 0 0 1.2rem;
+    background: linear-gradient(to right, var(--ink), var(--brand-1));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--brand-1) 0%, var(--brand-2) 100%);
+    color: #fff;
+    padding: .8rem 1.6rem;
+    border: 0;
+    border-radius: 30px;
+    font-size: .95rem;
+    cursor: pointer;
+    transition: transform .25s, box-shadow .25s, background .25s;
+  }
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(255, 77, 0, .3);
+    background: linear-gradient(135deg, var(--brand-2) 0%, var(--brand-1) 100%);
+  }
+
+  /* ---------- HERO ---------- */
+  .hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+    padding: 2rem 5%;
+    background: url('{% static "img/background-pattern.png" %}') repeat center/cover;
+    background-blend-mode: overlay;
+    position: relative;
+    scroll-snap-align: start;
+    box-shadow: inset 0 0 50px rgba(255, 255, 255, .8);
+  }
+  .hero-left { width: min(560px, 50%); z-index: 1; }
+  .hero h1 {
+    font-size: var(--h1);
+    line-height: 1.3;
+    font-weight: 700;
+    text-shadow: 1px 1px 3px rgba(0, 0, 0, .1);
+    margin: 0 0 .6rem;
+  }
+  .hero h1 span {
+    background: linear-gradient(to right, #ffa726, #ff1744);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hero p { font-size: var(--lead); color: #444; margin: .8rem 0 0; line-height: 1.6; }
+  .cta { margin-top: 1.2rem; display: flex; align-items: center; gap: 1rem; }
+  .watch {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    text-decoration: none;
+    color: var(--ink);
+    border: 1px solid #ddd;
+    padding: .6rem 1rem;
+    border-radius: 20px;
+    transition: color .25s, border-color .25s, background .25s;
+  }
+  .watch:hover {
+    color: var(--brand-1);
+    border-color: var(--brand-1);
+    background: rgba(255, 77, 0, .06);
+  }
+
+  .hero-right { width: 45%; position: relative; display: grid; place-items: center; }
+  .hero-image { width: 100%; max-width: 400px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .2)); animation: sway 4s ease-in-out infinite alternate; }
+  @keyframes sway { from { transform: translateX(0) rotate(0) } to { transform: translateX(10px) rotate(2deg) } }
+  .floating-card {
+    position: absolute;
+    background: linear-gradient(135deg, #fff 0%, #fff8e1 100%);
+    padding: .6rem .8rem;
+    border-radius: 10px;
+    box-shadow: var(--shadow-1);
+    font-size: .85rem;
+    animation: float 3s ease-in-out infinite alternate;
+    transition: transform .25s, box-shadow .25s;
+  }
+  .floating-card:hover { transform: translateY(-6px); box-shadow: var(--shadow-2); }
+  .floating-card.student { top: 10%; left: 12% }
+  .floating-card.congrats { top: 12%; right: 10% }
+  .floating-card.class { bottom: 12%; left: 12% }
+  @keyframes float { from { transform: translateY(0) } to { transform: translateY(-6px) } }
+
+  /* ---------- COURSES ---------- */
+  .card-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; }
+  .card {
+    width: 280px;
+    border-radius: 12px;
+    background: #fff;
+    overflow: hidden;
+    box-shadow: var(--shadow-1);
+    transition: transform .25s, box-shadow .25s;
+    will-change: transform;
+  }
+  .card:hover { transform: translateY(-10px); box-shadow: var(--shadow-2); }
+  .card img { width: 100%; height: 180px; object-fit: cover; transition: transform .3s; }
+  .card:hover img { transform: scale(1.04); }
+  .card-content { padding: .8rem; background: linear-gradient(135deg, #fff 0%, #fff8e1 100%); }
+  .card-content h3 { margin: 0 0 .35rem; font-size: 1.1rem; }
+  .card-content p { margin: 0; font-size: .9rem; color: var(--muted); }
+
+  /* ---------- ABOUT (matched) ---------- */
+  .about-company { background: transparent; }
+  .about-wrap {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.05fr .95fr;
+    gap: 2.6rem;
+    align-items: center;
+  }
+  .about-company, .about-company * { font-family: var(--font); }
+  .ac-copy .prefix { color: #9a855b; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; margin: 0 0 .6rem; }
+  .ac-copy .headline {
+    font-size: var(--h2);
+    line-height: 1.25;
+    font-weight: 700;
+    margin: 0 0 .8rem;
+    background: linear-gradient(to right, var(--ink), var(--brand-1));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none;
+  }
+  .ac-copy .subtext { color: #444; max-width: 56ch; font-size: var(--lead); }
+  .ac-stage {
+    position: relative;
+    min-height: 520px;
+    perspective: 1200px;
+    transform-style: preserve-3d;
+    isolation: isolate;
+  }
+  .ac-layer {
+    position: absolute;
+    border-radius: var(--radius);
+    overflow: hidden;
+    transform-style: preserve-3d;
+    transition: transform .6s cubic-bezier(.2, .8, .2, 1), box-shadow .3s, opacity .3s;
+  }
+  .ac-layer img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s; }
+  .ac-sec { left: 0; bottom: 0; width: 54%; aspect-ratio: 16/10; border: 2px solid var(--ring); background: #fff; box-shadow: var(--shadow-1); transform: translateZ(20px); }
+  .ac-pri { top: -22px; left: 25%; width: 50%; aspect-ratio: 4/5; outline: 10px solid #fff; border: 2px solid var(--ring); box-shadow: var(--shadow-1); transform: translateZ(40px); }
+  .ac-extra { top: 10px; right: 2%; width: 28%; aspect-ratio: 1/1; border: 2px solid var(--ring); background: #fff; box-shadow: var(--shadow-1); transform: translateZ(30px); }
+  .ac-badge {
+    position: absolute;
+    left: 60px;
+    bottom: 84px;
+    display: flex;
+    gap: .6rem;
+    background: rgba(255, 255, 255, .9);
+    padding: .4rem .8rem;
+    border-radius: 20px;
+    box-shadow: var(--shadow-1);
+    transform: translateZ(50px);
+  }
+  .ac-badge .val { font-size: clamp(2.2rem, 4.5vw, 3rem); font-weight: 800; line-height: .9; letter-spacing: .5px; color: var(--brand-1); }
+  .ac-badge .lab { color: #7b7b7b; font-weight: 600; letter-spacing: .02em; transform: translateY(-4px); white-space: nowrap; }
+
+  .ac-chip-points { display: flex; align-items: flex-start; gap: 1.1rem; margin: 1rem 0 1.2rem; }
+  .ac-chip {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: var(--chip);
+    box-shadow: inset 0 0 0 2px var(--ring), 0 4px 12px rgba(0, 0, 0, .1);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    color: var(--brand-1);
+  }
+  .ac-points { list-style: none; margin: 0; padding: 0; }
+  .ac-points li { margin: .45rem 0; padding-left: 1.4rem; position: relative; color: #222; transition: color .25s; }
+  .ac-points li:hover { color: var(--brand-1); }
+  .ac-points li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: .55rem;
+    width: .5rem;
+    height: .5rem;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px var(--brand-1);
+  }
+  .ac-cta { margin-top: 1.2rem; }
+  .ac-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .6rem;
+    background: linear-gradient(135deg, var(--brand-1) 0%, var(--brand-2) 100%);
+    color: #fff;
+    text-decoration: none;
+    padding: .8rem 1.3rem;
+    border-radius: 999px;
+    font-weight: 700;
+    box-shadow: 0 6px 16px rgba(255, 77, 0, .30);
+    transition: transform .15s, box-shadow .2s, background .3s;
+  }
+  .ac-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(255, 77, 0, .34);
+    background: linear-gradient(135deg, var(--brand-2) 0%, var(--brand-1) 100%);
+  }
+  .ac-arrow { width: 20px; height: 20px; display: inline-block; border-right: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg); }
+  .ac-stage, .ac-copy { opacity: 0; transform: translateY(24px); transition: opacity .6s, transform .6s; }
+  .ac-inview .ac-stage, .ac-inview .ac-copy { opacity: 1; transform: none; }
+
+  /* ---------- TESTIMONIALS ---------- */
+  .testimonials .card-grid { perspective: 1200px; gap: 2rem 1.5rem; }
+  .testimonials .card {
+    opacity: 0;
+    transform: translateY(40px) scale(.95) rotateY(12deg);
+    box-shadow: 0 4px 16px rgba(255, 77, 0, .07), 0 1.5px 8px rgba(30, 30, 30, .06);
+    background: linear-gradient(130deg, #fff8e1 0%, #fff3e0 100%);
+    cursor: pointer;
+    transition: opacity .7s cubic-bezier(.45, 1.45, .34, 1), transform .7s cubic-bezier(.45, 1.45, .34, 1), box-shadow .3s;
+  }
+  .testimonials .card.visible { opacity: 1; transform: none; }
+  .testimonials .card:hover {
+    box-shadow: 0 8px 32px rgba(255, 77, 0, .13), 0 2px 16px rgba(30, 30, 30, .1);
+    transform: translateY(-6px) scale(1.02);
+  }
+  .testimonials .card-content p.quote { font-style: italic; margin: .2rem 0 .4rem; }
+  .testimonials .card-content p.author { font-weight: 700; text-align: right; color: var(--ink); margin: 0; }
+
+  /* ---------- CALLBACK (brand panel + clean form) ---------- */
+  .callback { background: transparent; }
+  .callback .intro { text-align: center; margin: 0 auto 1.1rem; }
+  .callback .intro p { margin: .35rem auto 0; max-width: 60ch; color: #444; font-size: var(--lead); }
+
+  .cb-shell {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 0;
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .08);
+    border: 1px solid var(--ring);
+    background: #fff;
+  }
+
+  /* Left brand panel */
+  .cb-brand {
+    background:
+      radial-gradient(160% 120% at -10% -20%, #fff7e8 0%, #fff 38%, transparent 38%) top left/88% 88% no-repeat,
+      linear-gradient(180deg, #fff8ec 0%, #fff4e6 100%);
+    position: relative;
+    display: grid;
+    place-items: center;
+    padding: 1.4rem;
+  }
+  .cb-portrait {
+    width: min(420px, 88%);
+    aspect-ratio: 4/5;
+    overflow: hidden;
+    border-radius: 28px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .12), inset 0 0 0 10px #fff;
+    position: relative;
+    background: #fff;
+  }
+  .cb-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cb-stamp {
+    position: absolute;
+    left: 18px;
+    bottom: 18px;
+    background: rgba(255, 255, 255, .95);
+    border: 1px solid var(--ring);
+    padding: .55rem .85rem;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: .9rem;
+    color: var(--ink);
+    box-shadow: var(--shadow-1);
+  }
+  .cb-trust {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    display: flex;
+    gap: .4rem;
+    align-items: center;
+    background: rgba(255, 255, 255, .9);
+    border: 1px solid var(--ring);
+    padding: .35rem .6rem;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: .78rem;
+    color: #6a6a6a;
+  }
+  .cb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--brand-1); display: inline-block; }
+
+  /* Right form card */
+  .cb-formwrap {
+    background: linear-gradient(180deg, #fff 0%, #fffaf0 100%);
+    padding: 1.2rem 1.4rem;
+    display: flex;
+    flex-direction: column;
+  }
+  .cb-title {
+    margin: 0;
+    font-size: clamp(1.35rem, 1.8vw + .6rem, 2rem);
+    background: linear-gradient(to right, var(--ink), var(--brand-1));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .cb-sub { margin: .45rem 0 1rem; color: #6a6a6a; font-size: .98rem; }
+
+  .cb-card {
+    background: #fff;
+    border: 1px solid var(--ring);
+    border-radius: 16px;
+    padding: 1rem;
+    box-shadow: var(--shadow-1);
+  }
+  .cb-div { height: 1px; background: repeating-linear-gradient(90deg, #eadfce 0 12px, transparent 12px 20px); margin: .6rem 0 1rem; }
+
+  .cb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .cb-grid .full { grid-column: 1 / -1; }
+
+  .cb-label { font-weight: 700; font-size: .9rem; color: #2a2a2a; margin: 0 0 .35rem; display: block; }
+  .cb-input, .cb-textarea, .cb-select {
+    width: 100%;
+    height: 48px;
+    padding: .9rem 1rem;
+    border-radius: 14px;
+    border: 1px solid #e7e0d0;
+    background: #fff;
+    font: inherit;
+    color: var(--ink);
+    outline: none;
+    transition: box-shadow .2s, border-color .2s;
+  }
+  .cb-textarea { min-height: 130px; height: auto; resize: vertical; }
+  .cb-input:focus, .cb-textarea:focus, .cb-select:focus {
+    border-color: var(--brand-1);
+    box-shadow: 0 0 0 3px rgba(255, 77, 0, .15);
+  }
+
+  .cb-actions { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-top: .2rem; }
+  .cb-help { font-size: .9rem; color: var(--subtle); }
+  .cb-privacy { font-size: .8rem; color: #7a7a7a; margin-top: .6rem; }
+
+  .cb-success, .cb-error { padding: .9rem 1rem; border-radius: 12px; font-weight: 600; margin-bottom: .8rem; }
+  .cb-success { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+  .cb-error { background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; }
+
+  /* ---------- Responsive tweaks (existing) ---------- */
+  @media (max-width: 1024px) {
+    .cb-shell { grid-template-columns: 1fr; }
+    .cb-brand { padding: 1rem; }
+    .cb-portrait { width: 92%; }
+    .cb-formwrap { padding: 1rem; }
+    .cb-grid { grid-template-columns: 1fr; }
+    .cb-actions { flex-direction: column; align-items: stretch; }
+  }
+
+  @media (max-width: 980px) {
+    .hero { flex-direction: column; text-align: center; }
+    .hero-left, .hero-right { width: 100%; }
+    .about-wrap { grid-template-columns: 1fr; gap: 2rem; }
+    .ac-stage { min-height: 500px; }
+    .ac-badge { left: 10px; bottom: 70px; }
+  }
+
+  @media (max-width: 560px) {
+    .section { padding: 2.2rem 1rem; }
+    .ac-stage { min-height: 420px; }
+    .ac-pri { left: 22%; width: 58%; }
+    .ac-sec { width: 60%; }
+    .ac-extra { width: 34%; }
+  }
+
+  /* New media query for mobile (up to 480px) */
+  @media (max-width: 480px) {
+    /* Hero Section */
+    .hero { padding: 1.5rem 2%; }
+    .hero h1 { font-size: clamp(1.8rem, 5vw, 2.2rem); }
+    .hero p { font-size: 0.9rem; }
+    .cta { flex-direction: column; gap: 0.8rem; }
+    .btn-primary { padding: 0.6rem 1.2rem; font-size: 0.85rem; }
+    .watch { padding: 0.5rem 0.8rem; font-size: 0.8rem; }
+    .watch img { width: 20px; height: 20px; }
+    .hero-image { max-width: 300px; }
+    .floating-card { font-size: 0.75rem; padding: 0.4rem 0.6rem; }
+    .floating-card.student { top: 5%; left: 5%; }
+    .floating-card.congrats { top: 8%; right: 5%; }
+    .floating-card.class { bottom: 5%; left: 5%; }
+    .floating-card button { padding: 0.3rem 0.7rem; font-size: 0.7rem; }
+
+    /* Section Titles */
+    .section-title { font-size: clamp(1.4rem, 3.5vw, 2rem); margin-bottom: 1rem; }
+
+    /* Card Grid */
+    .card-grid { gap: 1rem; }
+    .card { width: 100%; max-width: 240px; }
+    .card img { height: 140px; }
+    .card-content h3 { font-size: 1rem; }
+    .card-content p { font-size: 0.8rem; }
+
+    /* About Section */
+    .ac-stage { min-height: 350px; }
+    .ac-pri { left: 15%; width: 70%; }
+    .ac-sec { width: 75%; }
+    .ac-extra { width: 40%; }
+    .ac-badge { left: 5px; bottom: 50px; font-size: 0.8rem; }
+    .ac-copy .prefix { font-size: 0.75rem; }
+    .ac-copy .headline { font-size: clamp(1.4rem, 3.5vw, 1.8rem); }
+    .ac-copy .subtext { font-size: 0.85rem; }
+    .ac-chip { width: 50px; height: 50px; font-size: 0.9rem; }
+    .ac-points li { font-size: 0.8rem; padding-left: 1.2rem; }
+    .ac-points li::before { width: 0.4rem; height: 0.4rem; top: 0.5rem; }
+    .ac-btn { padding: 0.6rem 1rem; font-size: 0.85rem; }
+    .ac-arrow { width: 16px; height: 16px; }
+
+    /* Testimonials */
+    .testimonials .card-grid { gap: 1rem; }
+    .testimonials .card { max-width: 100%; }
+    .testimonials .card-content p.quote { font-size: 0.9rem; }
+    .testimonials .card-content p.author { font-size: 0.85rem; }
+
+    /* Callback Section */
+    .callback .intro p { font-size: 0.85rem; max-width: 50ch; }
+    .cb-shell { grid-template-columns: 1fr; }
+    .cb-brand { padding: 1rem; }
+    .cb-portrait { width: 90%; }
+    .cb-formwrap { padding: 1rem; }
+    .cb-title { font-size: clamp(1.2rem, 3vw, 1.6rem); }
+    .cb-sub { font-size: 0.85rem; }
+    .cb-grid { grid-template-columns: 1fr; gap: 0.8rem; }
+    .cb-label { font-size: 0.8rem; }
+    .cb-input, .cb-textarea, .cb-select { height: 42px; padding: 0.7rem; font-size: 0.85rem; }
+    .cb-textarea { min-height: 100px; }
+    .cb-actions { flex-direction: column; align-items: stretch; gap: 0.6rem; }
+    .cb-help { font-size: 0.8rem; }
+    .cb-privacy { font-size: 0.7rem; }
+
+    /* General */
+    .section { padding: 1.5rem 0.5rem; }
+    body { font-size: 0.9rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important }
+    .ac-stage { transform: none !important }
+  }
+</style>
+
+<div class="scroll-container">
+  <!-- HERO -->
+  <section class="hero fade-in" id="hero" role="region" aria-label="Hero Section" tabindex="0">
+    <div class="hero-left fade-slide-left">
+      <h1><span>Learning</span> Indian Classical Arts is now easier</h1>
+      <p>Natya makes learning Carnatic music, classical dance, and other Indian arts simple, structured, and fun — with live & recorded classes by experienced teachers.</p>
+      <div class="cta">
+        <button class="btn-primary">Enquire now</button>
+        <a class="watch" href="#about">
+          <img src="{% static 'img/play-icon.png' %}" alt="Play" width="24" height="24">
+          <span>Watch how it works</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="hero-right fade-slide-right">
+      <img src="{% static 'img/dancer1.png' %}" alt="Dancer" class="hero-image">
+      <div class="floating-card student fade-scale"><strong>250k</strong><br>Assisted Student</div>
+      <div class="floating-card congrats fade-scale"><strong>Congratulations</strong><br>Your admission completed</div>
+      <div class="floating-card class fade-scale">
+        <strong>User Experience Class</strong><br>Today at 12:00 PM<br>
+        <button class="btn-primary" style="margin-top:.45rem; padding:.35rem .9rem; border-radius:8px; font-size:.8rem;">Join Now</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- COURSES -->
+  <section class="section panel" id="courses" role="region" aria-label="Courses Section" tabindex="0">
+    <h2 class="section-title">Explore Our <span>Courses</span></h2>
+    <div class="card-grid">
+      {% for course in courses %}
+        <div class="card fade-scale">
+          <img src="{{ course.image.url }}" alt="{{ course.title }}">
+          <div class="card-content">
+            <h3>{{ course.title }}</h3>
+            <p>{{ course.description|truncatewords:20 }}</p>
+          </div>
+        </div>
+      {% empty %}
+        <p>No courses available.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  {% if about %}
+  <section class="section panel about-company" id="about" role="region" aria-label="About Company" tabindex="0">
+    <div class="about-wrap">
+      <div class="ac-stage" id="acStage" aria-hidden="true">
+        <div class="ac-layer ac-sec" data-depth="0.2">
+          <img src="{{ about.secondary_image.url }}" alt="Secondary image">
+        </div>
+        <div class="ac-layer ac-pri" data-depth="0.45">
+          <img src="{{ about.primary_image.url }}" alt="Primary image">
+        </div>
+        {% if about.extra_image %}
+        <div class="ac-layer ac-extra" data-depth="0.35">
+          <img src="{{ about.extra_image.url }}" alt="Accent image">
+        </div>
+        {% endif %}
+        <div class="ac-badge ac-layer" data-depth="0.55">
+          <div class="val">{{ about.metric_value }}</div>
+          <div class="lab">{{ about.metric_label }}</div>
+        </div>
+      </div>
+
+      <div class="ac-copy">
+        <div class="prefix">{{ about.title_prefix }}</div>
+        <h2 class="headline">
+          {{ about.headline_line1 }}<br>
+          {{ about.headline_line2 }}
+        </h2>
+        {% if about.subtext %}
+          <p class="subtext">{{ about.subtext }}</p>
+        {% endif %}
+
+        <div class="ac-chip-points">
+          <div class="ac-chip">BEST</div>
+          <ul class="ac-points">
+            {% for b in about.bullets.all %}
+              <li>{{ b.text }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+
+        {% if about.cta_text %}
+        <div class="ac-cta">
+          {% if about.cta_url %}
+            <a href="{{ about.cta_url }}" class="ac-btn">{{ about.cta_text }} <span class="ac-arrow"></span></a>
+          {% else %}
+            <a href="{% url 'main:about' %}" class="ac-btn">{{ about.cta_text }} <span class="ac-arrow"></span></a>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- TESTIMONIALS -->
+  <section class="section panel testimonials" role="region" aria-label="Testimonials Section" tabindex="0">
+    <h2 class="section-title">What Our <span>Students</span> Say</h2>
+    <div class="card-grid">
+      {% for testimonial in testimonials %}
+        <div class="card" tabindex="0">
+          <img src="{{ testimonial.image.url }}" alt="{{ testimonial.name }}">
+          <div class="card-content">
+            <p class="quote">"{{ testimonial.quote }}"</p>
+            <p class="author">— {{ testimonial.name }}</p>
+          </div>
+        </div>
+      {% empty %}
+        <p>No testimonials available.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- REQUEST A CALL BACK -->
+  <section class="section panel callback" id="callback" role="region" aria-label="Request a Call Back" tabindex="0">
+    <div class="intro">
+      <h2 class="section-title">Request a <span>Call Back</span></h2>
+      <p>Share a few details and we’ll help you pick the right course and schedule.</p>
+    </div>
+
+    <div class="cb-shell">
+      <!-- Brand panel -->
+      <div class="cb-brand">
+        <div class="cb-trust"><span class="cb-dot"></span> Verified Tutors</div>
+        <figure class="cb-portrait">
+          <img src="{% static 'img/callback1.jpg' %}" alt="Friendly advisor ready to help">
+          <figcaption class="cb-stamp">Live & Recorded • 1:1 Support</figcaption>
+        </figure>
+      </div>
+
+      <!-- Form panel -->
+      <div class="cb-formwrap">
+        <h3 class="cb-title">Talk to a Course Advisor</h3>
+        <p class="cb-sub">We’ll call you to understand your goals and suggest the best path.</p>
+
+        {% if messages %}
+          {% for m in messages %}
+            {% if m.tags == 'success' %}
+              <div class="cb-success">{{ m }}</div>
+            {% else %}
+              <div class="cb-error">{{ m }}</div>
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+
+        <div class="cb-card">
+          <div class="cb-div"></div>
+
+          <form class="cb-grid" method="post" action="{% url 'main:request_callback' %}" novalidate>
+            {% csrf_token %}
+
+            <!-- Honeypot (hidden) -->
+            <input type="hidden" name="website" value="">
+
+            <div>
+              <label class="cb-label" for="cb_name">Full Name*</label>
+              <input class="cb-input" id="cb_name" name="name" type="text" required placeholder="Your name" autocomplete="name" aria-label="Full name">
+            </div>
+
+            <div>
+              <label class="cb-label" for="cb_phone">Phone / WhatsApp*</label>
+              <input class="cb-input" id="cb_phone" name="phone" type="tel" required pattern="[0-9+\-\s()]{7,}" placeholder="+91 9XXXXXXXXX" inputmode="tel" autocomplete="tel" aria-label="Phone or WhatsApp number">
+            </div>
+
+            <div>
+              <label class="cb-label" for="cb_email">Email (optional)</label>
+              <input class="cb-input" id="cb_email" name="email" type="email" placeholder="you@example.com" inputmode="email" autocomplete="email" aria-label="Email (optional)">
+            </div>
+
+            <div>
+              <label class="cb-label" for="cb_time">Preferred Time to Call</label>
+              <select class="cb-select" id="cb_time" name="preferred_time" aria-label="Preferred time to call">
+                <option value="">Anytime</option>
+                <option>Morning (9–12)</option>
+                <option>Afternoon (12–4)</option>
+                <option>Evening (4–8)</option>
+              </select>
+            </div>
+
+            <div class="full">
+              <label class="cb-label" for="cb_interest">What are you interested in?</label>
+              <input class="cb-input" id="cb_interest" name="interest" type="text" placeholder="e.g., Bharatanatyam, Carnatic vocals, Mridangam" aria-label="What are you interested in?">
+            </div>
+
+            <div class="full">
+              <label class="cb-label" for="cb_msg">Anything else we should know?</label>
+              <textarea class="cb-textarea" id="cb_msg" name="message" placeholder="Age group, experience level, preferred days, etc." rows="4" aria-label="Additional details"></textarea>
+            </div>
+
+            <div class="full cb-actions">
+              <span class="cb-help">We’ll call you within 1–2 business days.</span>
+              <button class="btn-primary" type="submit">Request Call Back</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="cb-privacy">By submitting, you consent to be contacted via phone or WhatsApp about Natyaarts courses. We never share your details.</div>
+      </div>
+    </div>
+  </section>
+  <section class="footer-section">
+    {% include 'main/footer.html' %}
+  </section>
+</div>
+
+<script>
+  // tiny client-side guard
+  (function() {
+    const form = document.querySelector('#callback form.cb-grid');
+    if (!form) return;
+    form.addEventListener('submit', function(e) {
+      const required = form.querySelectorAll('[required]');
+      let ok = true;
+      required.forEach(el => {
+        if (!el.value.trim()) {
+          ok = false;
+          el.style.borderColor = 'var(--brand-2)';
+          el.style.boxShadow = '0 0 0 3px rgba(255,23,68,.15)';
+          if (ok === false && document.activeElement !== el) el.focus();
+        }
+      });
+      if (!ok) e.preventDefault();
+    });
+  })();
+
+  // grayscale-to-color hero image
+  window.addEventListener("load", () => {
+    const hero = document.getElementById("hero");
+    hero.classList.add("loaded");
+  });
+
+  // reveal on view
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add('visible');
+        io.unobserve(e.target);
+      }
+    });
+  }, { threshold: .12 });
+  document.querySelectorAll('.fade-slide-left, .fade-slide-right, .fade-scale').forEach(el => io.observe(el));
+
+  // About parallax + in-view flag
+  (function() {
+    const stage = document.getElementById('acStage');
+    if (!stage) return;
+
+    const section = stage.closest('.about-company');
+    const aoi = new IntersectionObserver((es) => {
+      es.forEach(en => {
+        if (en.isIntersecting) { section.classList.add('ac-inview'); aoi.unobserve(en.target); }
+      });
+    }, { threshold: .2 });
+    aoi.observe(section);
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const layers = [...stage.querySelectorAll('.ac-layer')];
+    let rect;
+    const setRect = () => { rect = stage.getBoundingClientRect(); };
+    setRect();
+    window.addEventListener('resize', setRect);
+
+    function move(clientX, clientY) {
+      if (!rect) return;
+      const px = (clientX - rect.left) / rect.width;
+      const py = (clientY - rect.top) / rect.height;
+      const tiltX = (py - .5) * -12;
+      const tiltY = (px - .5) * 12;
+      stage.style.transform = `perspective(1200px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
+      layers.forEach(el => {
+        const d = parseFloat(el.dataset.depth || '0');
+        el.style.transform = `translate3d(${(px - .5) * d * 35}px, ${(py - .5) * d * 35}px, 0)`;
+      });
+    }
+
+    let hovering = false;
+    stage.addEventListener('mouseenter', () => hovering = true);
+    stage.addEventListener('mousemove', e => hovering && move(e.clientX, e.clientY));
+    stage.addEventListener('mouseleave', () => {
+      hovering = false;
+      stage.style.transform = 'perspective(1200px)';
+      layers.forEach(el => el.style.transform = 'translate3d(0,0,0)');
+    });
+
+    let lastY = window.scrollY;
+    window.addEventListener('scroll', () => {
+      const delta = window.scrollY - lastY;
+      lastY = window.scrollY;
+      const damp = Math.max(-15, Math.min(15, delta * .3));
+      layers.forEach(el => {
+        const d = parseFloat(el.dataset.depth || '0');
+        el.style.transform = `translate3d(0, ${damp * d}px, 0)`;
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.style.transform = 'translate3d(0,0,0)', 120);
+      });
+    }, { passive: true });
+  })();
+
+  // Testimonials stagger-in
+  document.addEventListener("DOMContentLoaded", () => {
+    const cards = document.querySelectorAll('.testimonials .card');
+    if (!cards.length) return;
+    const show = () => cards.forEach((c, i) => setTimeout(() => c.classList.add('visible'), 180 + i * 140));
+    const sec = document.querySelector('.testimonials');
+    if ('IntersectionObserver' in window) {
+      let done = false;
+      const obs = new IntersectionObserver(es => {
+        es.forEach(e => {
+          if (e.isIntersecting && !done) { show(); done = true; obs.unobserve(sec); }
+        });
+      }, { threshold: .12 });
+      obs.observe(sec);
+    } else { show(); }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,366 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import API from '../../api/axios';
+import {
+  Button, Dialog, DialogTitle, DialogContent, DialogActions,
+  TextField, MenuItem, FormControl, InputLabel, Select, Checkbox,
+  ListItemText, Typography, Table, TableHead, TableRow, TableCell,
+  TableBody, TableContainer, Paper, IconButton, Snackbar, Tooltip,
+  TablePagination, Card, CardContent, Switch, Slide
+} from '@mui/material';
+import { Delete, Edit, Add, Download } from '@mui/icons-material';
+import SearchBar from '../../components/SearchBar';
+
+const Transition = React.forwardRef(function Transition(props, ref) {
+  return <Slide direction="up" ref={ref} {...props} />;
+});
+
+/* ---------- helpers (normalize & safe formatting) ---------- */
+const lc = (v) => (v ?? '').toString().toLowerCase();
+const asArray = (v) => (Array.isArray(v) ? v : (v == null ? [] : [v]));
+const toIds = (list) =>
+  asArray(list).map((x) => (x && typeof x === 'object' ? x.id : x)).filter((x) => x != null);
+const nameList = (list, master) =>
+  toIds(list)
+    .map((id) => (master || []).find((m) => m.id === id)?.name || '')
+    .filter(Boolean)
+    .join(', ');
+
+const UserManagement = () => {
+  const [users, setUsers] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [editUser, setEditUser] = useState(null);
+  const [formData, setFormData] = useState({
+    username: '',
+    email: '',
+    role: '',
+    companies: [],
+    properties: [],
+  });
+  const [roles, setRoles] = useState([]);
+  const [companies, setCompanies] = useState([]);
+  const [properties, setProperties] = useState([]);
+  const [snackbar, setSnackbar] = useState({ open: false, message: '' });
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+
+  /* ---------- fetch data ---------- */
+  useEffect(() => {
+    fetchUsers();
+    fetchRoles();
+    fetchCompanies();
+    fetchProperties();
+  }, []);
+
+  const fetchUsers = async () => {
+    try {
+      const res = await API.get('/users/');
+      setUsers(res.data || []);
+    } catch (err) {
+      console.error(err);
+      setUsers([]);
+    }
+  };
+
+  const fetchRoles = async () => {
+    try {
+      const res = await API.get('/roles/');
+      setRoles(res.data || []);
+    } catch (err) {
+      console.error(err);
+      setRoles([]);
+    }
+  };
+
+  const fetchCompanies = async () => {
+    try {
+      const res = await API.get('/companies/');
+      setCompanies(res.data || []);
+    } catch (err) {
+      console.error(err);
+      setCompanies([]);
+    }
+  };
+
+  const fetchProperties = async () => {
+    try {
+      const res = await API.get('/properties/');
+      setProperties(res.data || []);
+    } catch (err) {
+      console.error(err);
+      setProperties([]);
+    }
+  };
+
+  /* ---------- dialog open/close ---------- */
+  const handleOpen = (user = null) => {
+    setEditUser(user);
+    if (user) {
+      setFormData({
+        username: user.username || '',
+        email: user.email || '',
+        role: user?.role?.name ?? user?.role ?? '',
+        companies: toIds(user.companies),     // always IDs
+        properties: toIds(user.properties),   // always IDs
+      });
+    } else {
+      setFormData({ username: '', email: '', role: '', companies: [], properties: [] });
+    }
+    setOpen(true);
+  };
+
+  const handleClose = () => {
+    setOpen(false);
+    setEditUser(null);
+  };
+
+  /* ---------- create/update/delete/toggle ---------- */
+  const handleSave = async () => {
+    try {
+      // Shape payload safely. If your API expects `company_ids`, send that.
+      const payload = {
+        username: formData.username,
+        email: formData.email,
+        role: formData.role,
+        company_ids: toIds(formData.companies),
+        // properties not sent unless your API accepts them; add if needed.
+      };
+
+      if (editUser?.id) {
+        await API.put(`/users/${editUser.id}/`, payload);
+        setSnackbar({ open: true, message: 'User updated successfully' });
+      } else {
+        await API.post('/users/', payload);
+        setSnackbar({ open: true, message: 'User added successfully' });
+      }
+      fetchUsers();
+      handleClose();
+    } catch (err) {
+      console.error(err);
+      setSnackbar({ open: true, message: 'Error saving user' });
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this user?')) return;
+    try {
+      await API.delete(`/users/${id}/`);
+      setSnackbar({ open: true, message: 'User deleted successfully' });
+      fetchUsers();
+    } catch (err) {
+      console.error(err);
+      setSnackbar({ open: true, message: 'Error deleting user' });
+    }
+  };
+
+  const handleStatusToggle = async (user) => {
+    try {
+      await API.patch(`/users/${user.id}/`, { is_active: !user.is_active });
+      fetchUsers();
+      setSnackbar({ open: true, message: 'Status updated' });
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  /* ---------- CSV export ---------- */
+  const handleExport = () => {
+    const rows = [
+      ['Username', 'Email', 'Role', 'Companies', 'Properties', 'Status'],
+      ...(users || []).map((u) => [
+        u?.username ?? '',
+        u?.email ?? '',
+        u?.role?.name ?? u?.role ?? '',
+        nameList(u?.companies, companies),
+        nameList(u?.properties, properties),
+        u?.is_active ? 'Active' : 'Inactive',
+      ]),
+    ];
+    const csv = rows.map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const link = document.createElement('a');
+    link.href = window.URL.createObjectURL(blob);
+    link.download = 'users.csv';
+    link.click();
+  };
+
+  /* ---------- client-side filter (safe) ---------- */
+  const filteredUsers = (users || []).filter((u) => {
+    const q = lc(search);
+    const companyNames = nameList(u?.companies, companies);
+    const propertyNames = nameList(u?.properties, properties);
+    return (
+      lc(u?.username).includes(q) ||
+      lc(u?.email).includes(q) ||
+      lc(u?.role?.name ?? u?.role).includes(q) ||
+      lc(companyNames).includes(q) ||
+      lc(propertyNames).includes(q)
+    );
+  });
+
+  return (
+    <Card className="shadow-lg rounded-2xl">
+      <CardContent>
+        <Typography variant="h5" gutterBottom>User Management</Typography>
+
+        {/* Actions */}
+        <div className="flex justify-between items-center mb-4">
+          <SearchBar label="Search Users" onChange={(e) => setSearch(e.target.value)} />
+          <div className="flex gap-2">
+            <Button variant="contained" startIcon={<Download />} onClick={handleExport}>
+              Export CSV
+            </Button>
+            <Button variant="contained" color="primary" startIcon={<Add />} onClick={() => handleOpen()}>
+              Add User
+            </Button>
+          </div>
+        </div>
+
+        {/* Table */}
+        <TableContainer component={Paper}>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell>Username</TableCell>
+                <TableCell>Email</TableCell>
+                <TableCell>Role</TableCell>
+                <TableCell>Companies</TableCell>
+                <TableCell>Properties</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell align="center">Actions</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {filteredUsers
+                .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
+                .map((user) => (
+                  <TableRow
+                    key={user.id}
+                    sx={{
+                      backgroundColor: user?.is_active === false ? '#fff9c4' : '#e8f5e9',
+                      transition: 'background-color 0.2s',
+                    }}
+                  >
+                    <TableCell>{user?.username}</TableCell>
+                    <TableCell>{user?.email}</TableCell>
+                    <TableCell>{user?.role?.name ?? user?.role ?? ''}</TableCell>
+                    <TableCell>{nameList(user?.companies, companies)}</TableCell>
+                    <TableCell>{nameList(user?.properties, properties)}</TableCell>
+                    <TableCell>
+                      <Switch checked={!!user?.is_active} onChange={() => handleStatusToggle(user)} />
+                    </TableCell>
+                    <TableCell align="center">
+                      <Tooltip title="Edit">
+                        <IconButton onClick={() => handleOpen(user)}>
+                          <Edit />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Delete">
+                        <IconButton onClick={() => handleDelete(user.id)}>
+                          <Delete />
+                        </IconButton>
+                      </Tooltip>
+                    </TableCell>
+                  </TableRow>
+                ))}
+            </TableBody>
+          </Table>
+          <TablePagination
+            component="div"
+            count={filteredUsers.length}
+            page={page}
+            onPageChange={(e, newPage) => setPage(newPage)}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={(e) => setRowsPerPage(parseInt(e.target.value, 10))}
+          />
+        </TableContainer>
+
+        {/* Add/Edit Dialog */}
+        <Dialog open={open} onClose={handleClose} TransitionComponent={Transition} maxWidth="sm" fullWidth>
+          <DialogTitle>{editUser ? 'Edit User' : 'Add User'}</DialogTitle>
+          <DialogContent>
+            <TextField
+              margin="dense"
+              label="Username"
+              fullWidth
+              value={formData.username}
+              onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+            />
+            <TextField
+              margin="dense"
+              label="Email"
+              type="email"
+              fullWidth
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+            />
+            <FormControl fullWidth margin="dense">
+              <InputLabel>Role</InputLabel>
+              <Select
+                value={formData.role}
+                onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+              >
+                {(roles || []).map((r) => (
+                  <MenuItem key={r.id} value={r.name}>
+                    {r.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            <FormControl fullWidth margin="dense">
+              <InputLabel>Companies</InputLabel>
+              <Select
+                multiple
+                value={toIds(formData.companies)}
+                onChange={(e) => setFormData({ ...formData, companies: e.target.value })}
+                renderValue={(selected = []) => nameList(selected, companies)}
+              >
+                {(companies || []).map((c) => (
+                  <MenuItem key={c.id} value={c.id}>
+                    <Checkbox checked={toIds(formData.companies).includes(c.id)} />
+                    <ListItemText primary={c.name} />
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            <FormControl fullWidth margin="dense">
+              <InputLabel>Properties</InputLabel>
+              <Select
+                multiple
+                value={toIds(formData.properties)}
+                onChange={(e) => setFormData({ ...formData, properties: e.target.value })}
+                renderValue={(selected = []) => nameList(selected, properties)}
+              >
+                {(properties || []).map((p) => (
+                  <MenuItem key={p.id} value={p.id}>
+                    <Checkbox checked={toIds(formData.properties).includes(p.id)} />
+                    <ListItemText primary={p.name} />
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={handleClose}>Cancel</Button>
+            <Button variant="contained" onClick={handleSave} color="primary">
+              Save
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        <Snackbar
+          open={snackbar.open}
+          autoHideDuration={3000}
+          message={snackbar.message}
+          onClose={() => setSnackbar({ open: false, message: '' })}
+        />
+      </CardContent>
+    </Card>
+  );
+};
+
+export default UserManagement;

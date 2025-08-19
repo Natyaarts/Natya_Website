@@ -1,0 +1,345 @@
+{% extends 'main/base.html' %}
+{% load static %}
+
+{% block title %}Gallery - Natyaarts{% endblock %}
+
+{% block content %}
+<style>
+  :root{
+    --font:'Inter','Segoe UI',system-ui,-apple-system,Arial,sans-serif;
+    --ink:#191816; --muted:#5c5953; --subtle:#8a867e;
+    --paper:#fffef9; --ring:#efe6d5;
+
+    --b1:#ff4d00; --b2:#ff1744; /* accents */
+    --radius:20px;
+    --shadow-1:0 10px 26px rgba(0,0,0,.10);
+    --shadow-2:0 22px 56px rgba(0,0,0,.16);
+
+    /* tile ratio toggle */
+    --tile-ratio: 4/5;   /* Comfort (default) */
+  }
+
+  .page{background:linear-gradient(180deg,#fffefc 0%,#fffaf2 100%); color:var(--ink); font-family:var(--font);}
+  .shell{max-width:1240px; margin:0 auto; padding:0 5%;}
+
+  /* ===== Hero ===== */
+  .hero{padding:96px 0 34px; position:relative; text-align:center;}
+  .hero::before{
+    content:""; position:absolute; inset:-8% -20% auto -20%; top:-120px; height:300px;
+    background:
+      radial-gradient(780px 340px at 12% -10%, #fff2e6 0%, transparent 58%) no-repeat,
+      radial-gradient(780px 340px at 88% -22%, #ffe7ea 0%, transparent 58%) no-repeat,
+      radial-gradient(640px 320px at 50% -40%, rgba(255,165,80,.20), transparent 70%) no-repeat;
+    pointer-events:none; filter:saturate(110%);
+  }
+  .kicker{letter-spacing:.18em; font-weight:900; color:#9a855b; margin:0 0 .6rem;}
+  .title{font-size:clamp(2.2rem,2.3vw + 1.3rem,3.6rem); line-height:1.06; margin:0 0 .6rem;
+         background:conic-gradient(from 210deg, #2a261e, #7b3d19 35%, var(--b1) 72%, var(--b2));
+         -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .lead{color:#2c2a27; font-size:1.06rem; max-width:64ch; margin:0 auto;}
+
+  /* ===== Split ===== */
+  .split{display:grid; grid-template-columns:320px 1fr; gap:28px; align-items:start; padding:40px 0 56px;}
+  @media (max-width:1024px){ .split{grid-template-columns:1fr;} }
+
+  /* ===== Sidebar ===== */
+  .side{
+    position:sticky; top:84px;
+    border:1px solid var(--ring); border-radius:22px; background:rgba(255,255,255,.86);
+    backdrop-filter:saturate(1.1) blur(8px);
+    box-shadow:var(--shadow-1); padding:16px 16px 14px;
+  }
+  .side-head{display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.35rem;}
+  .side h3{margin:0; font-size:1rem; letter-spacing:.02em}
+  .seg{ display:inline-flex; padding:4px; gap:4px; border-radius:999px; background:#fff; border:1px solid var(--ring); }
+  .seg button{ border:0; padding:.45rem .75rem; border-radius:999px; cursor:pointer; font-weight:800; color:#2b2620; background:transparent; }
+  .seg button.is-on{ color:#fff; background:linear-gradient(135deg,var(--b1),var(--b2)); box-shadow:0 10px 22px rgba(255,77,0,.22); }
+
+  .pill{
+    display:inline-flex; align-items:center; gap:.5rem; padding:.55rem 1rem; border-radius:999px;
+    border:1px solid var(--ring); background:linear-gradient(180deg,#fff,#fff6ea);
+    text-decoration:none; color:#2b2620; font-weight:900; margin:.25rem .35rem .35rem 0;
+    transition:transform .15s, box-shadow .2s, background .2s;
+  }
+  .pill:hover{transform:translateY(-2px); box-shadow:0 10px 22px rgba(0,0,0,.08);}
+  .pill.active{color:#fff; border-color:transparent; background:linear-gradient(135deg,var(--b1),var(--b2)); box-shadow:0 18px 34px rgba(255,77,0,.28)}
+
+  .vline{height:1px; background:#eee2cf; margin:.8rem 0 1rem}
+
+  .search{display:flex; gap:.55rem; margin-top:.5rem;}
+  .search input{height:44px; width:100%; padding:.6rem .9rem; border-radius:12px; border:1px solid var(--ring); background:#fff; color:#1d1b19;}
+  .search button{height:44px; padding:.6rem 1rem; border-radius:12px; border:0; cursor:pointer; font-weight:900; color:#fff; background:linear-gradient(135deg,var(--b1),var(--b2)); box-shadow:0 12px 26px rgba(255,77,0,.26);}
+
+  /* ===== Top utility row ===== */
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:-4px 0 10px;}
+  .count{font-weight:800; color:#6b645c;}
+  .sort{display:flex; gap:6px;}
+  .sort button{border:1px solid var(--ring); background:#fff; border-radius:12px; padding:.5rem .8rem; cursor:pointer; font-weight:800;}
+  .sort button.active{color:#fff; background:linear-gradient(135deg,var(--b1),var(--b2)); border-color:transparent;}
+
+  /* ===== Grid ===== */
+  .grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px; }
+  .card{
+    position:relative; border:1px solid var(--ring); border-radius:var(--radius); overflow:hidden; background:#fff;
+    box-shadow:var(--shadow-1); transform:translateY(14px); opacity:0;
+    transition:transform .55s cubic-bezier(.2,.8,.2,1), opacity .45s, box-shadow .35s, border-color .25s; cursor:pointer;
+  }
+  .card.in{ transform:none; opacity:1; }
+  .card:hover{ box-shadow:var(--shadow-2); border-color:#eadfcb; transform:translateY(-6px); }
+
+  .frame{ aspect-ratio:var(--tile-ratio); overflow:hidden; position:relative; background:#111; }
+  .frame img{ width:100%; height:100%; object-fit:cover; display:block; transform:scale(1.03); transition:transform .7s cubic-bezier(.2,.8,.2,1), filter .3s; }
+  .card:hover .frame img{ transform:scale(1.09); }
+
+  /* subtle sheen */
+  .sheen{ position:absolute; inset:0; background:linear-gradient(120deg, transparent 0%, rgba(255,255,255,.18) 24%, transparent 48%); transform:translateX(-120%); }
+  .card:hover .sheen{ animation:sheen 1.2s ease; }
+  @keyframes sheen{ to { transform:translateX(140%); } }
+
+  .chip{ position:absolute; top:10px; left:10px; padding:.34rem .7rem; font-weight:900; font-size:.82rem; background:rgba(255,255,255,.92); color:#2b2620; border:1px solid var(--ring); border-radius:999px; backdrop-filter:saturate(1.2) blur(4px); }
+  .cap{
+    position:absolute; left:12px; right:12px; bottom:12px; padding:.7rem .9rem; border-radius:14px;
+    color:#2b2620; background:linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,.94));
+    border:1px solid rgba(233,229,219,.78); box-shadow:0 12px 26px rgba(0,0,0,.10); font-weight:800;
+    opacity:0; transform:translateY(10px); transition:opacity .25s, transform .25s;
+  }
+  .card:hover .cap{opacity:1; transform:none;}
+  .cap small{font-weight:700; opacity:.82;}
+  .empty{color:var(--muted); padding:10px 0; text-align:center;}
+
+  /* ===== Lightbox ===== */
+  .lightbox{ position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.7); z-index:100; }
+  .lightbox.on{ display:flex; }
+  .lb-stage{ position:relative; max-width:min(1200px,92vw); max-height:84vh; border-radius:22px; overflow:hidden; background:#111; border:1px solid var(--ring); box-shadow:var(--shadow-2); }
+  .lb-topbar{ position:absolute; left:0; right:0; top:0; display:flex; align-items:center; justify-content:space-between; padding:8px 10px; background:linear-gradient(180deg, rgba(0,0,0,.55), transparent); color:#fff; font-weight:900; }
+  .lb-actions{ display:flex; gap:6px; }
+  .lb-dl, .lb-copy{ padding:.4rem .7rem; border-radius:999px; background:#fff; border:1px solid #e9e0cf; font-weight:800; color:#2b2620; }
+  .lb-img{ display:block; max-width:100%; max-height:84vh; object-fit:contain; }
+  .lb-meta{ position:absolute; left:0; right:0; bottom:0; padding:10px 12px; color:#1d1c1a; background:linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,.96)); border-top:1px solid #ede4d4; }
+  .lb-title{ margin:0; font-weight:900; } .lb-cap{ margin:.22rem 0 0; color:#443; }
+
+  .lb-btn{ position:absolute; top:10px; width:42px; height:42px; border-radius:50%; background:#fff; border:1px solid #e9e0cf; display:grid; place-items:center; cursor:pointer; }
+  .lb-close{ right:10px; } .lb-prev{ left:10px; top:50%; transform:translateY(-50%);} .lb-next{ right:10px; top:50%; transform:translateY(-50%);}
+  .lb-btn:active{ transform:scale(.97); }
+</style>
+
+<div class="page">
+  <!-- ===== Header ===== -->
+  <section class="hero">
+    <div class="shell">
+      <p class="kicker">Our Moments</p>
+      <h1 class="title">Gallery</h1>
+      <p class="lead">Performances, workshops, behind-the-scenes and student highlights — curated from our community.</p>
+    </div>
+  </section>
+
+  <div class="shell">
+    <div class="topbar">
+      <div class="count"><span id="shownCount">0</span> photos</div>
+      <div class="sort" aria-label="Sort (client-side)">
+        <button type="button" id="sortNewest" class="active">Newest</button>
+        <button type="button" id="sortOldest">Oldest</button>
+        <button type="button" id="sortAZ">A–Z</button>
+      </div>
+    </div>
+
+    <div class="split">
+      <!-- ===== Sidebar / Filters ===== -->
+      <aside class="side" aria-label="Filters">
+        <form method="get" action="{% url 'main:gallery' %}">
+          <div class="side-head">
+            <h3>Browse</h3>
+            <!-- View density toggle -->
+            <div class="seg" role="tablist" aria-label="Tile density">
+              <button type="button" id="viewComfort" class="is-on" role="tab" aria-selected="true">Comfort</button>
+              <button type="button" id="viewCompact" role="tab" aria-selected="false">Compact</button>
+            </div>
+          </div>
+
+          <div>
+            <a class="pill {% if not cat_active %}active{% endif %}"
+
+                  href="{% url 'main:gallery' %}{% if q %}?q={{ q|urlencode }}{% endif %}">All</a>
+
+           {% for value,label in categories %}
+  <a class="pill {% if cat_active == value %}active{% endif %}"
+     href="{% url 'main:gallery' %}?cat={{ value }}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ label }}</a>
+{% endfor %}
+          </div>
+
+          <div class="vline"></div>
+
+          <label for="q" style="font-weight:900; display:block; margin:0 0 .35rem;">Search</label>
+          <div class="search">
+            <input id="q" name="q" type="text" value="{{ q }}" placeholder="Search photos…">
+            <button type="submit">Go</button>
+          </div>
+        </form>
+      </aside>
+
+      <!-- ===== Grid ===== -->
+      <section class="grid" id="grid" aria-live="polite">
+        {% for im in images %}
+          <article class="card"
+                   data-index="{{ forloop.counter0 }}"
+                   data-src="{{ im.image.url }}"
+                   data-title="{{ im.title|default_if_none:''|escape }}"
+                   data-cap="{{ im.caption|default_if_none:''|escape }}"
+                   data-date="{{ im.created_at|date:'U'|default_if_none:'0' }}">
+            <span class="chip">{{ im.get_category_display }}</span>
+            <div class="frame">
+              <span class="sheen" aria-hidden="true"></span>
+              <img src="{{ im.image.url }}" alt="{{ im.alt }}">
+            </div>
+            {% if im.title or im.caption %}
+              <div class="cap">
+                {% if im.title %}{{ im.title }}{% endif %}{% if im.caption %} <small>— {{ im.caption }}</small>{% endif %}
+              </div>
+            {% endif %}
+          </article>
+        {% empty %}
+          <p class="empty">No images yet — add some in Admin → Gallery Images.</p>
+        {% endfor %}
+      </section>
+    </div>
+  </div>
+
+  <section class="footer-section">{% include 'main/footer.html' %}</section>
+</div>
+
+<!-- ===== LIGHTBOX ===== -->
+<div class="lightbox" id="lightbox" aria-modal="true" role="dialog" aria-label="Image viewer">
+  <div class="lb-stage">
+    <div class="lb-topbar">
+      <span id="lb-count">1 / 1</span>
+      <div class="lb-actions">
+        <a id="lb-download" class="lb-dl" href="#" download>Download</a>
+        <button id="lb-copy" class="lb-copy" type="button">Copy link</button>
+      </div>
+    </div>
+    <button class="lb-btn lb-close" id="lb-close" title="Close" aria-label="Close">✕</button>
+    <button class="lb-btn lb-prev"  id="lb-prev"  title="Previous" aria-label="Previous">◀</button>
+    <img id="lb-img" class="lb-img" alt="">
+    <button class="lb-btn lb-next"  id="lb-next"  title="Next" aria-label="Next">▶</button>
+    <div class="lb-meta">
+      <h3 id="lb-title" class="lb-title"></h3>
+      <p id="lb-cap" class="lb-cap"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* density toggle */
+(() => {
+  const comfort = document.getElementById('viewComfort');
+  const compact = document.getElementById('viewCompact');
+  function setComfort(){ document.documentElement.style.setProperty('--tile-ratio','4/5'); comfort.classList.add('is-on'); compact.classList.remove('is-on'); comfort.setAttribute('aria-selected','true'); compact.setAttribute('aria-selected','false'); }
+  function setCompact(){ document.documentElement.style.setProperty('--tile-ratio','1/1'); compact.classList.add('is-on'); comfort.classList.remove('is-on'); compact.setAttribute('aria-selected','true'); comfort.setAttribute('aria-selected','false'); }
+  comfort?.addEventListener('click', setComfort);
+  compact?.addEventListener('click', setCompact);
+})();
+
+/* reveal & count */
+(() => {
+  const cards=[...document.querySelectorAll('.card')];
+  const shown=document.getElementById('shownCount');
+  function updateCount(){ shown && (shown.textContent = cards.length); }
+  updateCount();
+
+  if('IntersectionObserver' in window){
+    const io=new IntersectionObserver(es=>{ es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target);} }); },{threshold:.14});
+    cards.forEach(c=> io.observe(c));
+  }else{ cards.forEach(c=> c.classList.add('in')); }
+})();
+
+/* client-side sort (no server changes required) */
+(() => {
+  const grid=document.getElementById('grid');
+  if(!grid) return;
+  const btnNewest=document.getElementById('sortNewest');
+  const btnOldest=document.getElementById('sortOldest');
+  const btnAZ=document.getElementById('sortAZ');
+  const setActive = (btn) => {
+    [btnNewest, btnOldest, btnAZ].forEach(b=> b.classList.remove('active'));
+    btn.classList.add('active');
+  };
+
+  function sortCards(fn){
+    const cards=[...grid.children].filter(el=> el.classList.contains('card'));
+    cards.sort(fn).forEach(el=> grid.appendChild(el));
+  }
+
+  btnNewest?.addEventListener('click', ()=>{ setActive(btnNewest);
+    sortCards((a,b)=> (+b.dataset.date||0) - (+a.dataset.date||0));
+  });
+  btnOldest?.addEventListener('click', ()=>{ setActive(btnOldest);
+    sortCards((a,b)=> (+a.dataset.date||0) - (+b.dataset.date||0));
+  });
+  btnAZ?.addEventListener('click', ()=>{ setActive(btnAZ);
+    sortCards((a,b)=> (a.dataset.title||'').localeCompare(b.dataset.title||''));
+  });
+})();
+
+/* lightbox with counter + download + copy-link + keys + swipe */
+(() => {
+  const list=[...document.querySelectorAll('.card')]; if(!list.length) return;
+  const lb=document.getElementById('lightbox'),
+        img=document.getElementById('lb-img'),
+        ti=document.getElementById('lb-title'),
+        cp=document.getElementById('lb-cap'),
+        closeB=document.getElementById('lb-close'),
+        prevB=document.getElementById('lb-prev'),
+        nextB=document.getElementById('lb-next'),
+        count=document.getElementById('lb-count'),
+        dl=document.getElementById('lb-download'),
+        copyBtn=document.getElementById('lb-copy');
+  let idx=0, startX=0, touching=false;
+
+  function update(){ count.textContent = (idx+1)+' / '+list.length; }
+  function open(i){
+    idx=i; const el=list[idx];
+    const src=el.dataset.src, title=el.dataset.title||'', cap=el.dataset.cap||'';
+    img.src=src; ti.textContent=title; cp.textContent=cap; dl.href=src;
+    update(); lb.classList.add('on'); closeB.focus({preventScroll:true});
+  }
+  function close(){ lb.classList.remove('on'); img.src=''; }
+  function prev(){ open((idx-1+list.length)%list.length); }
+  function next(){ open((idx+1)%list.length); }
+
+  list.forEach((el,i)=>{
+    el.addEventListener('click',()=> open(i));
+    el.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); open(i);} });
+  });
+  closeB.addEventListener('click', close);
+  prevB.addEventListener('click', prev);
+  nextB.addEventListener('click', next);
+  lb.addEventListener('click', e=>{ if(e.target===lb) close(); });
+
+  addEventListener('keydown', e=>{
+    if(!lb.classList.contains('on')) return;
+    if(e.key==='Escape') close();
+    if(e.key==='ArrowLeft') prev();
+    if(e.key==='ArrowRight') next();
+  });
+
+  // touch swipe
+  img.addEventListener('touchstart', (e)=>{ touching=true; startX=e.touches[0].clientX; }, {passive:true});
+  img.addEventListener('touchend', (e)=>{ if(!touching) return; touching=false;
+    const dx=e.changedTouches[0].clientX - startX; if(Math.abs(dx) > 40){ dx>0 ? prev() : next(); }
+  }, {passive:true});
+
+  // copy link
+  copyBtn?.addEventListener('click', async ()=>{
+    try{
+      const url = img.src;
+      await navigator.clipboard.writeText(url);
+      copyBtn.textContent = 'Copied!';
+      setTimeout(()=> copyBtn.textContent='Copy link', 1200);
+    }catch(err){
+      copyBtn.textContent = 'Failed';
+      setTimeout(()=> copyBtn.textContent='Copy link', 1200);
+    }
+  });
+})();
+</script>
+{% endblock %}
